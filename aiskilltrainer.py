@@ -18,11 +18,11 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 OLLAMA_MODEL = "llama3.2"
 
 chroma_client = chromadb.PersistentClient(
-    path="./aiskillbuilder"
+    path="./aiskillbuilder_v2"
 )
 
 collection = chroma_client.get_or_create_collection(
-    name="aiskillbuilder"
+    name="aiskillbuilder_v2"
 )
 
 
@@ -226,6 +226,18 @@ if question:
                 )
 
                 answer = response["message"]["content"]
+
+                pages = sorted(
+                    set(chunk["page"] for chunk in retrieved_chunks)
+                )
+
+                sources = ", ".join(
+                    f"Page {page}" for page in pages
+                )
+
+                st.caption(
+                    f"📚 Sources: Skills Handbook — {sources}"
+                )
 
                 st.markdown(answer)
 
