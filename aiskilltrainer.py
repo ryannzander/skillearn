@@ -91,11 +91,6 @@ chunks = load_pdf_and_chunk()
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-
-# -----------------------------
-# SIDEBAR
-# -----------------------------
-
 with st.sidebar:
 
     st.title("Skillearn")
@@ -126,11 +121,6 @@ with st.sidebar:
     if st.button("Clear chat"):
         st.session_state.messages = []
         st.rerun()
-
-
-# -----------------------------
-# CHAT PAGE
-# -----------------------------
 
 if selected_page == "Chat":
 
@@ -301,11 +291,6 @@ if selected_page == "Chat":
                 }
             )
 
-
-# -----------------------------
-# HANDBOOK INFORMATION PAGE
-# -----------------------------
-
 elif selected_page == "Handbook Information":
 
     st.title("Handbook Information")
@@ -320,11 +305,6 @@ elif selected_page == "Handbook Information":
     st.write(f"Chunks stored in Chroma: {collection.count()}")
     st.write(f"Embedding model: {EMBEDDING_MODEL}")
     st.write(f"Chat model: {OLLAMA_MODEL}")
-
-
-# -----------------------------
-# SETTINGS PAGE
-# -----------------------------
 
 elif selected_page == "Settings":
 
