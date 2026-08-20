@@ -5,17 +5,12 @@ from openai import OpenAI
 import ollama
 from pypdf import PdfReader
 import chromadb
-from streamlit_mic_recorder import speech_to_text
 from prompt import get_system_prompt
 from chunking import chunk_text
 
 load_dotenv(override=True)
 
 api_key = os.getenv("OPENAI_API_KEY")
-
-print("Key loaded:", api_key[:12] if api_key else "NONE")
-print("Key length:", len(api_key) if api_key else 0)
-
 openai_client = OpenAI(api_key=api_key)
 
 PDF_PATH = "200_Skills_Compact_50_Page_Handbook.pdf"
@@ -31,70 +26,79 @@ collection = chroma_client.get_or_create_collection(
 )
 
 
-# -----------------------------
-# FUNCTIONS
-# -----------------------------
-
 def create_embedding(text):
     response = openai_client.embeddings.create(
         model=EMBEDDING_MODEL,
         input=text
     )
+
     return response.data[0].embedding
 
-def load_pdf_and_chunk():
-    """Load PDF once and split it into chunks."""
 
+def load_pdf_and_chunk():
     reader = PdfReader(PDF_PATH)
 
-    pages = []
+    chunks_with_citations = []
 
-    for page in reader.pages:
+    for page_number, page in enumerate(reader.pages, start=1):
+
         text = page.extract_text()
 
         if text:
-            pages.append(text)
+            page_chunks = chunk_text(text)
 
-    full_text = "\n".join(pages)
+            for chunk in page_chunks:
+                chunks_with_citations.append(
+                    {
+                        "text": chunk,
+                        "page": page_number
+                    }
+                )
 
-    return chunk_text(full_text)
+    return chunks_with_citations
 
 
 def retrieve_context(question, n_results=4):
-    """Find the most relevant chunks for a question."""
 
     question_embedding = create_embedding(question)
 
     results = collection.query(
         query_embeddings=[question_embedding],
-        n_results=n_results
+        n_results=n_results,
+        include=["documents", "metadatas"]
     )
 
-    documents = results.get("documents", [])
+    documents = results["documents"][0]
+    metadatas = results["metadatas"][0]
 
-    if not documents or not documents[0]:
-        return []
+    retrieved = []
 
-    return documents[0]
+    for document, metadata in zip(documents, metadatas):
 
+        retrieved.append(
+            {
+                "text": document,
+                "page": metadata["page"]
+            }
+        )
 
-# LOAD PDF
+    return retrieved
+
 
 chunks = load_pdf_and_chunk()
 
-# STREAMLIT STATE
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-
-# UI
 
 st.title("Skillearn")
 
 st.caption(
     f"{len(chunks)} chunks loaded from the skills handbook."
 )
+
+
 if st.button("Create embeddings and store in Chroma"):
 
     progress_bar = st.progress(0)
@@ -102,7 +106,10 @@ if st.button("Create embeddings and store in Chroma"):
 
     total_chunks = len(chunks)
 
-    for i, chunk in enumerate(chunks):
+    for i, chunk_data in enumerate(chunks):
+
+        chunk = chunk_data["text"]
+        page = chunk_data["page"]
 
         status_text.text(
             f"Embedding chunk {i + 1} of {total_chunks}..."
@@ -117,14 +124,15 @@ if st.button("Create embeddings and store in Chroma"):
             metadatas=[
                 {
                     "chunk_number": i,
+                    "page": page,
                     "source": PDF_PATH
                 }
             ]
         )
 
-        # Update progress bar
-        progress = (i + 1) / total_chunks
-        progress_bar.progress(progress)
+        progress_bar.progress(
+            (i + 1) / total_chunks
+        )
 
     status_text.text("Embedding complete!")
 
@@ -132,10 +140,12 @@ if st.button("Create embeddings and store in Chroma"):
         f"Stored {total_chunks} chunks in Chroma."
     )
 
+
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
+
 
 audio = st.audio_input("🎤 Speak")
 
@@ -144,6 +154,7 @@ typed_question = st.chat_input(
 )
 
 voice_question = None
+
 
 if audio:
 
@@ -171,7 +182,6 @@ if question:
     )
 
 
-    # Make sure database isn't empty
     if collection.count() == 0:
 
         with st.chat_message("assistant"):
@@ -187,12 +197,15 @@ if question:
         )
 
         retrieved_text = "\n\n---\n\n".join(
-            retrieved_chunks
+            [
+                f"[Skills Handbook, Page {chunk['page']}]\n{chunk['text']}"
+                for chunk in retrieved_chunks
+            ]
         )
 
-        # system_prompt
-
-        system_prompt = get_system_prompt(retrieved_text)
+        system_prompt = get_system_prompt(
+            retrieved_text
+        )
 
         with st.chat_message("assistant"):
 

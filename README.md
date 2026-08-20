@@ -1,6 +1,6 @@
 # Skillearn
 
-Skillearn is a Streamlit AI learning assistant that uses RAG to answer questions from a skills handbook PDF.
+Skillearn is a Streamlit AI learning assistant that uses RAG to answer questions from the skills handbook PDF.
 
 ## Features
 
