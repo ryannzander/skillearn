@@ -2,12 +2,10 @@ import streamlit as st
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
-import ollama
 from pypdf import PdfReader
 import chromadb
 from prompt import get_system_prompt
 from chunking import chunk_text
-
 
 load_dotenv(override=True)
 
@@ -16,8 +14,7 @@ openai_client = OpenAI(api_key=api_key)
 
 PDF_PATH = "200_Skills_Compact_50_Page_Handbook.pdf"
 EMBEDDING_MODEL = "text-embedding-3-small"
-OLLAMA_MODEL = "llama3.2"
-
+CHAT_MODEL = "gpt-5.6-luna"
 
 chroma_client = chromadb.PersistentClient(
     path="./aiskillbuilder_v2"
@@ -43,7 +40,6 @@ def load_pdf_and_chunk():
     chunks_with_citations = []
 
     for page_number, page in enumerate(reader.pages, start=1):
-
         text = page.extract_text()
 
         if text:
@@ -91,8 +87,8 @@ chunks = load_pdf_and_chunk()
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-with st.sidebar:
 
+with st.sidebar:
     st.title("Skillearn")
 
     selected_page = st.radio(
@@ -122,8 +118,8 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
-if selected_page == "Chat":
 
+if selected_page == "Chat":
     st.title("Skillearn")
 
     st.caption(
@@ -131,14 +127,12 @@ if selected_page == "Chat":
     )
 
     if st.button("Create embeddings and store in Chroma"):
-
         progress_bar = st.progress(0)
         status_text = st.empty()
 
         total_chunks = len(chunks)
 
         for i, chunk_data in enumerate(chunks):
-
             chunk = chunk_data["text"]
             page_number = chunk_data["page"]
 
@@ -172,7 +166,6 @@ if selected_page == "Chat":
         )
 
     for message in st.session_state.messages:
-
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
@@ -198,7 +191,6 @@ if selected_page == "Chat":
     question = voice_question or typed_question
 
     if question:
-
         with st.chat_message("user"):
             st.markdown(question)
 
@@ -210,7 +202,6 @@ if selected_page == "Chat":
         )
 
         if collection.count() == 0:
-
             with st.chat_message("assistant"):
                 warning_message = (
                     "Create the embeddings first using the button above."
@@ -226,7 +217,6 @@ if selected_page == "Chat":
             )
 
         else:
-
             retrieved_chunks = retrieve_context(
                 question,
                 number_of_results
@@ -245,24 +235,14 @@ if selected_page == "Chat":
             )
 
             with st.chat_message("assistant"):
-
                 with st.spinner("Thinking..."):
-
-                    response = ollama.chat(
-                        model=OLLAMA_MODEL,
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": system_prompt
-                            },
-                            {
-                                "role": "user",
-                                "content": question
-                            }
-                        ]
+                    response = openai_client.responses.create(
+                        model=CHAT_MODEL,
+                        instructions=system_prompt,
+                        input=question
                     )
 
-                    answer = response["message"]["content"]
+                    answer = response.output_text
 
                     pages = sorted(
                         set(
@@ -291,8 +271,8 @@ if selected_page == "Chat":
                 }
             )
 
-elif selected_page == "Handbook Information":
 
+elif selected_page == "Handbook Information":
     st.title("Handbook Information")
 
     st.write(
@@ -304,10 +284,10 @@ elif selected_page == "Handbook Information":
     st.write(f"Number of PDF chunks: {len(chunks)}")
     st.write(f"Chunks stored in Chroma: {collection.count()}")
     st.write(f"Embedding model: {EMBEDDING_MODEL}")
-    st.write(f"Chat model: {OLLAMA_MODEL}")
+    st.write(f"Chat model: {CHAT_MODEL}")
+
 
 elif selected_page == "Settings":
-
     st.title("Settings")
 
     st.subheader("Chat history")
@@ -319,7 +299,7 @@ elif selected_page == "Settings":
     st.subheader("Current models")
 
     st.write(f"Embedding model: {EMBEDDING_MODEL}")
-    st.write(f"Ollama model: {OLLAMA_MODEL}")
+    st.write(f"OpenAI model: {CHAT_MODEL}")
 
     st.subheader("Retrieval")
 
