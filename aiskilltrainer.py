@@ -1,3 +1,4 @@
+# imports
 import streamlit as st
 import os
 from dotenv import load_dotenv
@@ -6,6 +7,8 @@ from pypdf import PdfReader
 import chromadb
 from prompt import get_system_prompt
 from chunking import chunk_text
+
+# env + pre-set models
 
 load_dotenv(override=True)
 
@@ -16,6 +19,8 @@ PDF_PATH = "200_Skills_Compact_50_Page_Handbook.pdf"
 EMBEDDING_MODEL = "text-embedding-3-small"
 CHAT_MODEL = "gpt-5.6-luna"
 
+# create database
+
 chroma_client = chromadb.PersistentClient(
     path="./aiskillbuilder_v2"
 )
@@ -23,6 +28,8 @@ chroma_client = chromadb.PersistentClient(
 collection = chroma_client.get_or_create_collection(
     name="aiskillbuilder_v2"
 )
+
+# helper functions (creating embddings, loading pdfs)
 
 
 def create_embedding(text):
@@ -81,6 +88,9 @@ def retrieve_context(question, number_of_results):
     return retrieved
 
 
+# start of main code
+
+
 chunks = load_pdf_and_chunk()
 
 
@@ -89,6 +99,7 @@ if "messages" not in st.session_state:
 
 
 with st.sidebar:
+    # sidebar
     st.title("Skillearn")
 
     selected_page = st.radio(
@@ -118,7 +129,7 @@ with st.sidebar:
         st.session_state.messages = []
         st.rerun()
 
-
+# chat interface
 if selected_page == "Chat":
     st.title("Skillearn")
 
@@ -140,7 +151,11 @@ if selected_page == "Chat":
                 f"Embedding chunk {i + 1} of {total_chunks}..."
             )
 
+            # grab chunk and page number then create embedding
+
             embedding = create_embedding(chunk)
+
+            # update or insert the embedding and page number to chromadb
 
             collection.upsert(
                 ids=[f"chunk_{i}"],
@@ -155,6 +170,8 @@ if selected_page == "Chat":
                 ]
             )
 
+            # update progress bar
+
             progress_bar.progress(
                 (i + 1) / total_chunks
             )
@@ -165,12 +182,16 @@ if selected_page == "Chat":
             f"Stored {total_chunks} chunks in Chroma."
         )
 
+    # retrieve previous session state if required
+
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
             if "sources" in message:
                 st.caption(message["sources"])
+
+    # audio input
 
     audio = st.audio_input("🎤 Speak")
 
@@ -189,6 +210,8 @@ if selected_page == "Chat":
         voice_question = transcript.text
 
     question = voice_question or typed_question
+
+    # update session state when question is submitted , and then prompt the model
 
     if question:
         with st.chat_message("user"):
@@ -272,6 +295,8 @@ if selected_page == "Chat":
             )
 
 
+# handbook information page
+
 elif selected_page == "Handbook Information":
     st.title("Handbook Information")
 
@@ -286,6 +311,7 @@ elif selected_page == "Handbook Information":
     st.write(f"Embedding model: {EMBEDDING_MODEL}")
     st.write(f"Chat model: {CHAT_MODEL}")
 
+# settings page
 
 elif selected_page == "Settings":
     st.title("Settings")
