@@ -15,7 +15,7 @@ load_dotenv(override=True)
 api_key = os.getenv("OPENAI_API_KEY")
 openai_client = OpenAI(api_key=api_key)
 
-PDF_PATH = "200_Skills_Compact_50_Page_Handbook.pdf"
+PDF_PATH = "rag_knowledge_base_200_skills.pdf"
 EMBEDDING_MODEL = "text-embedding-3-small"
 CHAT_MODEL = "gpt-5.6-luna"
 
@@ -29,7 +29,7 @@ collection = chroma_client.get_or_create_collection(
     name="aiskillbuilder_v2"
 )
 
-# helper functions (creating embddings, loading pdfs)
+# helper functions (creating embeddings, loading pdfs)
 
 
 def create_embedding(text):
@@ -193,25 +193,30 @@ if selected_page == "Chat":
 
     # audio input
 
-    audio = st.audio_input("🎤 Speak")
+    audio = st.audio_input("🎤 Speak", key="voice_input")
 
     typed_question = st.chat_input(
         "Ask something you want to learn..."
     )
 
-    voice_question = None
+    question = None
 
-    if audio:
-        transcript = openai_client.audio.transcriptions.create(
-            model="whisper-1",
-            file=audio
-        )
+    if typed_question:
+        question = typed_question
 
-        voice_question = transcript.text
+    elif audio:
+        audio_bytes = audio.getvalue()
+        audio_id = hash(audio_bytes)
 
-    question = voice_question or typed_question
+        if st.session_state.get("last_audio_id") != audio_id:
+            st.session_state.last_audio_id = audio_id
 
-    # update session state when question is submitted , and then prompt the model
+            transcript = openai_client.audio.transcriptions.create(
+                model="whisper-1",
+                file=audio
+            )
+
+            question = transcript.text
 
     if question:
         with st.chat_message("user"):
